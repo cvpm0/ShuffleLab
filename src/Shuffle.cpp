@@ -115,7 +115,7 @@ void DeckContext::hindu() noexcept {
 void DeckContext::overhand() noexcept {
     // determines number of cards taken off of top for every removal //larrger more random cut
     static auto overhand_cut_cdf = []{
-        return create_cdf(20, 26, 31, 4); // to be observed
+        return create_cdf(20, 31, 26, 4); // to be observed
     }();
 
     // determines num cards dropped from top of packet at a time
@@ -157,7 +157,7 @@ void DeckContext::overhand() noexcept {
 // Fisher Yates Baseline - For Testing
 void DeckContext::random_test_shuffle() noexcept {
     for (int i = DECK_SIZE - 1; i > 0; --i) {
-        int j = rng.random_bounded(DECK_SIZE);  // inclusive
+        int j = rng.random_bounded(i + 1);  // [0, i]
         std::swap(deck[i], deck[j]);
     }
 }

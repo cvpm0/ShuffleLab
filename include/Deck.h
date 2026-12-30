@@ -28,6 +28,9 @@ struct DeckContext { // is DeckState more accurate?
     PCG32 rng; 
     int numShuffles = 0;
 
+    DeckContext() = default;
+    explicit DeckContext(uint64_t seed, uint64_t seq = 1) : rng(seed, seq) {}
+
 
     inline void reset() { deck = CANONICAL_DECK; }   
    
