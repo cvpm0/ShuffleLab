@@ -76,6 +76,7 @@ void print_experiment_results(
         std::size_t showCount = std::min<std::size_t>(5, retested.size());
         std::cout << "Top " << showCount << " re-tested candidates (" << retestTrials << " trials, fresh seeds):\n";
         std::ios::fmtflags oldFlags = std::cout.flags();
+        std::streamsize oldPrecision = std::cout.precision();
         std::cout << std::fixed << std::setprecision(3);
         for (std::size_t i = 0; i < showCount; ++i) {
             const auto& c = retested[i];
@@ -92,6 +93,7 @@ void print_experiment_results(
             std::cout << "]\n";
         }
         std::cout.flags(oldFlags);
+        std::cout.precision(oldPrecision);
         std::cout << "\n";
     }
 
