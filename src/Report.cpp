@@ -1,4 +1,5 @@
 #include "Report.h"
+#include <iostream>
 
 UniformityReport report_uniformity(const DeckContext& ctx) {
     UniformityReport report;

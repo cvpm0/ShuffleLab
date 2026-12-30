@@ -1,7 +1,8 @@
 #pragma once
 
-#include "Deck.h"
 #include "DeckConstants.h"
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <random>
 #include <iostream>

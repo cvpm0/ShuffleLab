@@ -1,4 +1,5 @@
 #include "Deck.h"
+#include <cstdlib>
 // Implementation File for Deck.h
 
 // ===== Shuffle Stat Tests =====

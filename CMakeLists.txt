@@ -8,7 +8,7 @@ add_executable(shufflelab
     main.cpp
     src/Shuffle.cpp
     src/Stats.cpp
-    src/ExperimentRunner
+    src/ExperimentRunner.cpp
     src/UI.cpp
     src/Report.cpp
 )

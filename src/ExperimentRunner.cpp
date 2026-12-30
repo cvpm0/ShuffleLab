@@ -1,5 +1,6 @@
 #include "ExperimentRunner.h"
 #include "UI.h"
+#include <limits>
 
 
 ExperimentRunner::ExperimentRunner(const ExperimentConfig& cfg) : cfg(cfg), allowed{Shuffle::Cut, Shuffle::Riffle, Shuffle::Hindu, Shuffle::Overhand} {}

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Deck.h"
+#include <cstddef>
 #include <string>
+#include <string_view>
 #include <iostream>
 
 

@@ -1,4 +1,6 @@
 #include "Deck.h"
+#include <algorithm>
+#include <utility>
 // Implementation File for Deck.h
 
 // ===== Human Shuffles =====
@@ -164,7 +166,7 @@ void DeckContext::random_test_shuffle() noexcept {
 
 
 // Perfect Cut (half by default)
-inline void DeckContext::perfect_cut(uint8_t cutPoint) noexcept {
+void DeckContext::perfect_cut(uint8_t cutPoint) noexcept {
 
     int n = 0;
 
@@ -180,7 +182,7 @@ inline void DeckContext::perfect_cut(uint8_t cutPoint) noexcept {
 }
 
 // Perfect Riffle (Faro)
-inline void DeckContext::perfect_riffle() noexcept {
+void DeckContext::perfect_riffle() noexcept {
 
     perfect_cut(); // buffer now holds cut;
     int n = 0; // buffer incrementor
