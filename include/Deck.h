@@ -47,7 +47,8 @@ struct DeckContext { // is DeckState more accurate?
 
     // Shuffle Statistics (Updates - hot)
     void observe_uniformity() noexcept;
-    std::array<std::array<int, DECK_SIZE>, DECK_SIZE> posFreq{}; // (pos, card ID)
+    int numUniformityObs = 0;
+    std::array<std::array<int, DECK_SIZE>, DECK_SIZE> posFreq{}; // (card ID, pos)
 
     void observe_adjacency() noexcept;
     std::array<std::array<int, DECK_SIZE>, DECK_SIZE> adjFreq{}; // (cardID, followerID)

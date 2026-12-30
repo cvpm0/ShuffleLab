@@ -4,9 +4,9 @@
 UniformityReport report_uniformity(const DeckContext& ctx) {
     UniformityReport report;
 
-    if (ctx.numShuffles == 0) return report;
+    if (ctx.numUniformityObs == 0) return report;
 
-    double E = static_cast<double>(ctx.numShuffles) / DECK_SIZE; // Expected freq
+    double E = static_cast<double>(ctx.numUniformityObs) / DECK_SIZE; // Expected freq per cell
 
     double sum = 0;
 
@@ -45,8 +45,6 @@ void print_report(const UniformityReport& r) { // overloaded
 
 AdjacencyReport report_adjacency(const DeckContext& ctx) {
     AdjacencyReport report;
-
-    if (ctx.numShuffles == 0) return report;
 
     double sum = 0;
 
@@ -90,8 +88,6 @@ void print_report(const AdjacencyReport& r) {
 DisplacementReport report_displacement(const DeckContext& ctx) {
     DisplacementReport report;
 
-    if (ctx.numShuffles == 0) return report;
-    
     int total = 0;
     long long weightedSum = 0;
 

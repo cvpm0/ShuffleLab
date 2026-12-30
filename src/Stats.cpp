@@ -13,6 +13,7 @@
 // Question Answered: “Does each card appear equally often in each position?”
 // Test Used: Chi-Squared, Data: Position Frequency Matrix
 void DeckContext::observe_uniformity() noexcept {
+    ++numUniformityObs;
     for (int i = 0; i < DECK_SIZE; ++i) {
         Card card = deck[i];
         posFreq[card][i]++;
