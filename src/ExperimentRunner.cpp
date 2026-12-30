@@ -1,5 +1,6 @@
 #include "ExperimentRunner.h"
 #include "UI.h"
+#include <algorithm>
 #include <limits>
 
 
@@ -87,75 +88,98 @@ double ExperimentRunner::score(double seqMeanUniformity,
 
 }
 
-void ExperimentRunner::run() {
-    
+ExperimentRunner::CandidateResult ExperimentRunner::evaluate_sequence(
+    const std::vector<int>& idx, int trials, uint64_t seed, uint64_t stream)
+{
+    CandidateResult res;
+    res.seqIdx = idx;
+    res.ctx = DeckContext(seed, stream);
+
+    const int k = static_cast<int>(idx.size());
+
+    for (int t = 0; t < trials; ++t) {
+        res.ctx.reset(); // sorts deck
+
+        for (int step = 0; step < k; ++step) {
+            apply_shuffle(res.ctx, allowed[idx[step]]);
+        }
+
+        // Update relevant stats
+        if (cfg.testAdjacency)  res.ctx.observe_adjacency();
+        if (cfg.testUniformity) res.ctx.observe_uniformity();
+        if (cfg.testMixing)     res.ctx.observe_displacement();
+    }
+
+    // Aggregate statistical data across trials
+    if (cfg.testUniformity) {
+        res.meanUniformity = report_uniformity(res.ctx).meanChiSq;
+    }
+
+    if (cfg.testAdjacency) {
+        res.meanAdjacency = report_adjacency(res.ctx).meanChiSq;
+    }
+
+    if (cfg.testMixing) {
+        res.meanDisplacement = report_displacement(res.ctx).mean;
+    }
+
+    res.score = score(res.meanUniformity, res.meanAdjacency, res.meanDisplacement);
+    return res;
+}
+
+ExperimentRunner::CandidateResult ExperimentRunner::run() {
 
     print_experiment_overview(cfg, allowed.size());
 
     const int base = static_cast<int>(allowed.size());
+    PCG32 masterRng(cfg.seed, 1);
 
-    std::vector<int> bestSeqIdx;  
-    // radix enumerator needs to be altered to be compatible when allowed != Shuffle Enum
-    DeckContext bestShuffledDeck;
-    double bestScore = std::numeric_limits<double>::infinity();
-
-    // Compute t trials for n^k sequences of size k (n = # unique shuffle types)
-    //for (int k = 1; k <= cfg.kMax; ++k) {
+    // Stage 1: evaluate all base^k sequences
     int k = cfg.kMax;
-        
-        std::vector<int> idx(k, 0);
-        bool hasNext = true;
+    std::vector<int> idx(k, 0);
+    bool hasNext = true;
 
-        while (hasNext) {
+    std::vector<CandidateResult> topCandidates;
+    topCandidates.reserve(RETEST_TOP_N + 1);
+    uint64_t seqStream = 1;
 
-            // Aggregate Stat Initialisation
-            double seqMeanUniformity = cfg.testUniformity ? 0 : -1;
-            double seqMeanAdjacency = cfg.testAdjacency ? 0 : -1;
-            double seqMeanDisplacement = cfg.testMixing ? 0 : -1;
+    while (hasNext) {
+        uint64_t seqSeed = masterRng.next_u64();
+        CandidateResult candidate = evaluate_sequence(idx, cfg.trials, seqSeed, seqStream++);
 
-            DeckContext ctx; // better to use reset function?
-
-            for (int t = 0; t < cfg.trials; ++t) {
-                
-                ctx.reset(); // sorts deck
-                
-                for (int step = 0; step < k; ++step) {
-                    apply_shuffle(ctx, allowed[idx[step]]);
-                }
-
-                // Update relevant stats
-                if (cfg.testAdjacency)  ctx.observe_adjacency();
-                if (cfg.testUniformity) ctx.observe_uniformity();
-                if (cfg.testMixing)     ctx.observe_displacement();
+        auto pos = std::lower_bound(
+            topCandidates.begin(), topCandidates.end(), candidate.score,
+            [](const CandidateResult& a, double s) { return a.score < s; }
+        );
+        if (pos != topCandidates.end() || static_cast<int>(topCandidates.size()) < RETEST_TOP_N) {
+            topCandidates.insert(pos, std::move(candidate));
+            if (static_cast<int>(topCandidates.size()) > RETEST_TOP_N) {
+                topCandidates.pop_back();
             }
-
-            // Aggregate statistical data across trials
-            if (cfg.testUniformity) {
-                seqMeanUniformity = report_uniformity(ctx).meanChiSq;
-            }
-
-            if (cfg.testAdjacency) {
-                seqMeanAdjacency = report_adjacency(ctx).meanChiSq;
-            }
-
-            if (cfg.testMixing) {
-                seqMeanDisplacement = report_displacement(ctx).mean;
-            }
-
-
-            // Update best sequence
-            double seqScore = score(seqMeanUniformity, seqMeanAdjacency, seqMeanDisplacement); // NEED TO NORMALISE
-            if (seqScore < bestScore) {
-                bestShuffledDeck = ctx;
-                bestSeqIdx = idx;
-                bestScore = seqScore;
-            }
-
-            hasNext = next_sequence(idx, base);
         }
-    //}
 
-    print_experiment_results(cfg, bestShuffledDeck, bestSeqIdx, allowed.size());
+        hasNext = next_sequence(idx, base);
+    }
+
+    // Stage 2: re-test top candidates with fresh deterministic seeds and more trials
+    int retestTrials = std::min(TRIAL_MAX, std::max(cfg.trials * 4, 4000));
+    std::vector<CandidateResult> retested;
+    retested.reserve(topCandidates.size());
+
+    for (const auto& cand : topCandidates) {
+        uint64_t freshSeed = masterRng.next_u64();
+        retested.push_back(evaluate_sequence(cand.seqIdx, retestTrials, freshSeed, seqStream++));
+    }
+
+    std::sort(retested.begin(), retested.end(),
+        [](const CandidateResult& a, const CandidateResult& b) {
+            return a.score < b.score;
+        }
+    );
+
+    const CandidateResult& best = retested.front();
+    print_experiment_results(cfg, best.ctx, best.seqIdx, retested, retestTrials);
+    return best;
 }
 
 

@@ -1,4 +1,5 @@
 #include "UI.h"
+#include <iomanip>
 
 void print_logo() {
     std::cout <<
@@ -23,6 +24,7 @@ void print_experiment_overview(const ExperimentRunner::ExperimentConfig& cfg, in
     std::cout << "Evaluating " << numSequences << " sequences\n";
     std::cout << "Shuffles per sequence : " << cfg.kMax << "\n";
     std::cout << "Trials                : " << cfg.trials << "\n";
+    std::cout << "Seed                  : " << cfg.seed << "\n";
     std::cout << "Tests                 : ";
 
     bool first = true;
@@ -45,14 +47,18 @@ void print_experiment_overview(const ExperimentRunner::ExperimentConfig& cfg, in
 
 }
 
-void print_experiment_results(const ExperimentRunner::ExperimentConfig& cfg, const DeckContext& ctx, const std::vector<int>& bestShuffleSeqIdx, int numShufflesAllowed) {
-  auto shuffleSeq = shuffleIdx_to_string(bestShuffleSeqIdx);
+void print_experiment_results(
+    const ExperimentRunner::ExperimentConfig& cfg,
+    const DeckContext& ctx,
+    const std::vector<int>& bestShuffleSeqIdx,
+    const std::vector<ExperimentRunner::CandidateResult>& retested,
+    int retestTrials)
+{
+    auto shuffleSeq = shuffleIdx_to_string(bestShuffleSeqIdx);
 
-  
-    
     std::cout << "\n\n";
 
-    std::cout << "Best-performing shuffle sequence:\n  ";
+    std::cout << "Best-performing shuffle sequence (validated at " << retestTrials << " trials):\n  ";
 
     for (std::size_t i = 0; i < shuffleSeq.size(); ++i) {
         if (i > 0)
@@ -62,9 +68,32 @@ void print_experiment_results(const ExperimentRunner::ExperimentConfig& cfg, con
 
     std::cout << "\n\n";
 
-    print_report(report_uniformity(ctx));
-    print_report(report_adjacency(ctx));
-    print_report(report_displacement(ctx));
+    if (cfg.testUniformity) print_report(report_uniformity(ctx));
+    if (cfg.testAdjacency)  print_report(report_adjacency(ctx));
+    if (cfg.testMixing)     print_report(report_displacement(ctx));
+
+    if (retested.size() > 1) {
+        std::size_t showCount = std::min<std::size_t>(5, retested.size());
+        std::cout << "Top " << showCount << " re-tested candidates (" << retestTrials << " trials, fresh seeds):\n";
+        std::ios::fmtflags oldFlags = std::cout.flags();
+        std::cout << std::fixed << std::setprecision(3);
+        for (std::size_t i = 0; i < showCount; ++i) {
+            const auto& c = retested[i];
+            auto names = shuffleIdx_to_string(c.seqIdx);
+            std::cout << "  " << (i + 1) << ". ";
+            for (std::size_t j = 0; j < names.size(); ++j) {
+                if (j > 0) std::cout << " \u2192 ";
+                std::cout << names[j];
+            }
+            std::cout << "  [score=" << c.score;
+            if (cfg.testUniformity) std::cout << ", unif=" << c.meanUniformity;
+            if (cfg.testAdjacency)  std::cout << ", adj=" << c.meanAdjacency;
+            if (cfg.testMixing)     std::cout << ", disp=" << c.meanDisplacement;
+            std::cout << "]\n";
+        }
+        std::cout.flags(oldFlags);
+        std::cout << "\n";
+    }
 
     std::cout << "Example Before and After of Shuffle Sequence on Sorted Deck:\n\n";
     DeckContext example;
@@ -72,7 +101,6 @@ void print_experiment_results(const ExperimentRunner::ExperimentConfig& cfg, con
     std::cout << "\n";
     print_deck_rows(ctx);
     std::cout << "\n";
-    
 
     std::cout << "Done.\n";
 }
@@ -94,10 +122,11 @@ MODES (choose one):
   --desc       Describe ShuffleLab and its goals
 
 RUN OPTIONS:
-  --k <int>        Maximum shuffle sequence length
-  --trials <int>   Trials per shuffle sequence
+  --k <int>        Maximum shuffle sequence length (1..8, default 5)
+  --trials <int>   Trials per shuffle sequence (1..100000, default 1000)
+  --seed <uint64>  RNG seed for reproducible runs
 
-TEST SELECTION:
+TEST SELECTION (defaults to all if none specified):
   --uniformity     Enable position uniformity test (chi-squared)
   --adjacency      Enable card adjacency test (chi-squared)
   --mixing         Enable displacement / mixing test
@@ -109,7 +138,7 @@ DEFAULT BEHAVIOUR:
 EXAMPLES:
   shufflelab
   shufflelab --run
-  shufflelab --run --k 6 --trials 20000
+  shufflelab --run --k 5 --trials 4000 --uniformity --adjacency --seed 42
   shufflelab --desc
 
 )";

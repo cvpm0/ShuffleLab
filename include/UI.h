@@ -15,7 +15,13 @@ void print_logo();
 
 void print_experiment_overview(const ExperimentRunner::ExperimentConfig& cfg, int numShufflesAllowed);
 
-void print_experiment_results(const ExperimentRunner::ExperimentConfig& cfg, const DeckContext& ctx, const std::vector<int>& bestShuffleSeqIdx, int numShufflesAllowed);
+void print_experiment_results(
+    const ExperimentRunner::ExperimentConfig& cfg,
+    const DeckContext& ctx,
+    const std::vector<int>& bestShuffleSeqIdx,
+    const std::vector<ExperimentRunner::CandidateResult>& retested,
+    int retestTrials
+);
 
 void print_help();
 
