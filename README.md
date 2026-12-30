@@ -109,43 +109,77 @@ An experiment proceeds through the following stages:
 
 ### Statistical Analysis
 
-ShuffleLab currently applies a small set of exploratory statistical measures to characterise shuffle behaviour, including:
+ShuffleLab evaluates each shuffle sequence across three empirical randomness metrics, combined into a weighted z-score objective (lower is closer to uniform):
 
-- Position-based frequency analysis to assess deviation from uniformity
-- Entropy-based measures to capture distributional spread
-- Aggregate convergence indicators tracked across repeated trials
+- **Position uniformity (chi-squared)**: measures how evenly each card lands across all 52 deck positions (expected mean $\chi^2 \approx 51$ for a uniform permutation, $\text{df} = 51$).
+- **Card-to-card adjacency (chi-squared)**: measures whether pairs of cards remain adjacent after shuffling (expected mean $\chi^2 \approx 50$, $\text{df} = 50$).
+- **Mixing speed (mean displacement)**: measures the mean absolute distance $|pos - card|$ cards move from their starting positions (expected $\approx 17.33$).
+
+To avoid selection noise across $4^k$ candidate sequences, `ExperimentRunner` performs a two-stage evaluation: an initial sweep over all sequences at `--trials` trials each, followed by a validation pass that re-tests the top 10 candidates using fresh deterministic seeds and $\max(4 \times \text{trials}, 4000)$ trials (capped at `TRIAL_MAX = 100000`).
 
 These analyses are intended to support comparative investigation between shuffle models and constraints, rather than to provide formal guarantees of randomness.
 
 <br>
 
+## Results
+
+Measured on an **AMD Ryzen AI 7 350 w/ Radeon 860M** (WSL Ubuntu 24.04), compiled with **g++ 13.3.0** (`-O3 -Wall -Wextra -std=c++20` via CMake).
+
+### 5-Shuffle Search (`k = 5`, 1,024 sequences)
+
+Command (default configuration, all three metrics):
+~~~bash
+./build/shufflelab --run --seed 42
+~~~
+- Runtime: ~0.97s (1,000-trial sweep + 4,000-trial validation of top 10 candidates).
+- Winner: `Riffle -> Riffle -> Riffle -> Riffle -> Riffle` (validated at 4,000 trials: uniformity mean $\chi^2 = 82.96$, adjacency mean $\chi^2 = 158.41$, mean displacement $= 17.03$, score $= 84.78$ vs. runner-up `Riffle x 4 -> Hindu` at score $= 499.40$).
+- Stability: `Riffle x 5` ranked #1 on **10/10** fresh seeds (`--seed 1` through `--seed 10`).
+
+Command (uniformity and adjacency only, 4,000-trial sweep + 16,000-trial validation):
+~~~bash
+./build/shufflelab --run --k 5 --trials 4000 --uniformity --adjacency --seed 42
+~~~
+- Runtime: ~3.85s.
+- Winner: `Riffle -> Riffle -> Riffle -> Riffle -> Riffle` (validated at 16,000 trials: uniformity mean $\chi^2 = 190.52$, adjacency mean $\chi^2 = 476.31$, score $= 1389.35$ vs. runner-up `Riffle x 4 -> Hindu` at score $= 8198.54$).
+- Stability: `Riffle x 5` ranked #1 on **5/5** fresh seeds (`--seed 101` through `--seed 105`).
+
+Even the best 5-shuffle sequence (`Riffle x 5`) remains well above the uniform chi-squared baseline ($\approx 51$ uniformity, $\approx 50$ adjacency), consistent with Bayer & Diaconis (1992).
+
+<br>
+
 ## Build and Run
 
-ShuffleLab is built as a native C++ application and is intended to be run from the command line.
+ShuffleLab is built as a native C++20 application and is intended to be run from the command line.
 
 ### Requirements
 
-- C++17 or newer
-- CMake
-- A modern C++ compiler (GCC or Clang)
+- C++20 compiler (GCC or Clang)
+- CMake 3.16 or newer
 
-### Build
+### Build and Test
 
 ~~~bash
-git clone https://github.com/cvpm0/shufflelab.git
-cd shufflelab
-mkdir build && cd build
-cmake ..
-make
+git clone https://github.com/cvpm0/ShuffleLab.git
+cd ShuffleLab
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build --output-on-failure
 ~~~
 
 ### Run
 
 ~~~bash
-./shufflelab
+./build/shufflelab --run
+./build/shufflelab --run --k 5 --trials 4000 --uniformity --adjacency --seed 42
+./build/shufflelab --help
 ~~~
 
-Experiments are configured via explicit runtime options and configuration structures in the codebase. The command-line interface is intentionally minimal and focused on driving experimental runs rather than user-facing presentation.
+Available options:
+- `--run`, `--help`, `--desc`: mode selection
+- `--k <1..8>`: sequence length (default `5`)
+- `--trials <1..100000>`: trials per sequence in the initial sweep (default `1000`)
+- `--seed <uint64>`: master RNG seed for reproducible runs
+- `--uniformity`, `--adjacency`, `--mixing`: enable specific tests (defaults to all three when none are specified)
 
 <br>
 
@@ -155,7 +189,6 @@ ShuffleLab is intended as an exploratory analysis tool and makes no claims of pr
 
 - The statistical measures currently implemented are limited in scope and are designed for comparative analysis rather than exhaustive or adversarial testing.
 - Human-inspired shuffle models are simplified abstractions and do not attempt to fully capture the complexity or variability of real-world behaviour.
-- Experimental reproducibility is a design goal, but full persistence of configuration and random seeds is not yet enforced.
 - The command-line interface prioritises analytical output over usability and presentation.
 
 These limitations are intentional and reflect the project’s focus on transparency, interpretability, and iterative experimentation.
